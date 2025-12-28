@@ -5,7 +5,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { createContext } from "@product/api/context";
 import { appRouter } from "@product/api/routers/index";
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 
 const rpcHandler = new RPCHandler(appRouter, {
   interceptors: [
