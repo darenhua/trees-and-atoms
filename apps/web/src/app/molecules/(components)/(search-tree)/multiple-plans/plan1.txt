@@ -1,0 +1,928 @@
+User Profiles CRUD Implementation Plan
+Overview
+Implement a complete CRUD (Create, Read, Update, Delete) feature for managing user profiles in the existing Next.js + ORPC + Drizzle ORM application. This includes database schema, API endpoints, and frontend components following established codebase patterns.
+
+Current State Analysis
+Based on my research of the codebase:
+
+**Tech Stack**: Next.js 15, React 19, TypeScript, ORPC, Drizzle ORM, PostgreSQL, TanStack Query, Tailwind CSS
+**Existing Pattern**: The `projectIdeas` table serves as a reference implementation
+**Schema Location**: `/apps/web/db/src/schema/index.ts` (currently empty `export {}`)
+**API Pattern**: ORPC routers with Zod validation in `packages/api/src/routers/`
+**Frontend**: Uses `orpc.xxx.queryOptions()` with TanStack Query, shadcn/ui-style components
+Key Discoveries:
+Database connection via `@product/db` package using Drizzle ORM (line 6 of `/apps/web/db/src/index.ts`)
+ORPC client setup with TanStack Query integration at `/apps/web/src/utils/orpc.ts`
+UI components use CVA variants, Radix primitives, and `cn()` utility
+Settings page exists at `/apps/web/src/app/settings/page.tsx` but is a placeholder
+Error handling via toast notifications with retry actions (lines 9-18 of `/apps/web/src/utils/orpc.ts`)
+Desired End State
+After implementing this plan:
+
+1. A userProfiles table exists in PostgreSQL with proper schema
+
+2. ORPC API exposes full CRUD operations (get, create, update, delete)
+
+3. Settings page displays user profile form with all fields
+
+4. Users can view, create, edit, and delete their profile
+
+5. Proper validation feedback on invalid inputs
+
+6. Toast notifications for success/error states
+
+Verification:
+Database migration applies cleanly
+TypeScript compiles without errors
+All API endpoints respond correctly
+Form validation works client and server-side
+CRUD operations complete successfully
+What We're NOT Doing
+**Authentication/Authorization**: No user login/session management (would require additional scope)
+**Multi-user Support**: Single profile per application instance for now
+**Avatar Upload**: Only URL input, no file upload implementation
+**Profile Privacy Settings**: No visibility controls
+**Email Verification**: No email validation beyond format checking
+**Profile History/Audit Log**: No change tracking
+Implementation Approach
+Follow the existing codebase patterns exactly:
+
+1. Define schema using Drizzle ORM pgTable()
+
+2. Create ORPC router with Zod input validation
+
+3. Register router in appRouter
+
+4. Build React components using existing UI primitives
+
+5. Use TanStack Query for data fetching via ORPC
+
+Phase 1: Database Schema
+Overview
+Create the userProfiles table following the existing projectIdeas pattern.
+
+Changes Required:
+1. Schema Definition
+File: /apps/web/db/src/schema/index.ts
+
+Changes: Add userProfiles table definition
+
+import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const userProfiles = pgTable("user_profiles", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  bio: text("bio"),
+  avatarUrl: text("avatar_url"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+2. Generate and Apply Migration
+Command: Run from /apps/web/db directory
+
+bun run db:generate
+bun run db:push
+Success Criteria:
+Automated Verification:
+
+
+Migration generates without errors: `bun run db:generate`
+
+Migration applies cleanly: `bun run db:push`
+
+TypeScript compiles: `bun run typecheck` (from web app)
+Manual Verification:
+
+
+Verify table exists in PostgreSQL via `bun run db:studio`
+
+Confirm all columns have correct types and constraints
+Phase 2: API Router Implementation
+Overview
+Create ORPC router for user profiles with full CRUD operations.
+
+Changes Required:
+1. Create User Profiles Router
+File: /packages/api/src/routers/user-profiles.ts (new file)
+
+Changes: Create complete router with all CRUD procedures
+
+import { db } from "@product/db";
+import { userProfiles } from "@product/db/schema";
+import { os } from "@orpc/server";
+import { z } from "zod";
+import { eq } from "drizzle-orm";
+
+// Validation schemas
+const createProfileSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100, "Name too long"),
+  email: z.string().email("Invalid email format"),
+  bio: z.string().max(500, "Bio too long").optional(),
+  avatarUrl: z.string().url("Invalid URL").optional().or(z.literal("")),
+});
+
+const updateProfileSchema = z.object({
+  id: z.string().uuid("Invalid profile ID"),
+  name: z.string().min(1, "Name is required").max(100, "Name too long").optional(),
+  email: z.string().email("Invalid email format").optional(),
+  bio: z.string().max(500, "Bio too long").optional().nullable(),
+  avatarUrl: z.string().url("Invalid URL").optional().nullable().or(z.literal("")),
+});
+
+const idSchema = z.object({
+  id: z.string().uuid("Invalid profile ID"),
+});
+
+export const userProfilesRouter = {
+  // Get the user profile (single profile per app for now)
+  get: os
+    .input(z.void())
+    .handler(async () => {
+      const profiles = await db.select().from(userProfiles).limit(1);
+      return profiles[0] || null;
+    }),
+
+  // Get profile by ID
+  getById: os
+    .input(idSchema)
+    .handler(async ({ input }) => {
+      const profiles = await db
+        .select()
+        .from(userProfiles)
+        .where(eq(userProfiles.id, input.id));
+      return profiles[0] || null;
+    }),
+
+  // Create new profile
+  create: os
+    .input(createProfileSchema)
+    .handler(async ({ input }) => {
+      const result = await db
+        .insert(userProfiles)
+        .values({
+          name: input.name,
+          email: input.email,
+          bio: input.bio || null,
+          avatarUrl: input.avatarUrl || null,
+        })
+        .returning();
+      return result[0];
+    }),
+
+  // Update existing profile
+  update: os
+    .input(updateProfileSchema)
+    .handler(async ({ input }) => {
+      const { id, ...updateData } = input;
+      
+      // Filter out undefined values, keep null (for clearing fields)
+      const cleanedData: Record<string, unknown> = { updatedAt: new Date() };
+      for (const [key, value] of Object.entries(updateData)) {
+        if (value !== undefined) {
+          cleanedData[key] = value === "" ? null : value;
+        }
+      }
+
+      const result = await db
+        .update(userProfiles)
+        .set(cleanedData)
+        .where(eq(userProfiles.id, id))
+        .returning();
+      
+      if (!result[0]) {
+        throw new Error("Profile not found");
+      }
+      return result[0];
+    }),
+
+  // Delete profile
+  delete: os
+    .input(idSchema)
+    .handler(async ({ input }) => {
+      const result = await db
+        .delete(userProfiles)
+        .where(eq(userProfiles.id, input.id))
+        .returning();
+      
+      if (!result[0]) {
+        throw new Error("Profile not found");
+      }
+      return { success: true, id: input.id };
+    }),
+};
+2. Register Router in App Router
+File: /packages/api/src/routers/index.ts
+
+Changes: Import and add userProfilesRouter
+
+// Add import at top
+import { userProfilesRouter } from "./user-profiles";
+
+// Add to appRouter object
+export const appRouter = {
+  // ... existing routers
+  userProfiles: userProfilesRouter,
+};
+Success Criteria:
+Automated Verification:
+
+
+TypeScript compiles without errors: `bun run typecheck`
+
+API types generate correctly (AppRouterClient includes userProfiles)
+Manual Verification:
+
+
+Test endpoints via OpenAPI reference at `/api/rpc/api-reference`
+
+Verify error responses for invalid inputs
+Phase 3: Frontend - Profile Form Component
+Overview
+Create a reusable profile form component with validation.
+
+Changes Required:
+1. Create Profile Form Component
+File: /apps/web/src/components/profile-form.tsx (new file)
+
+Changes: Create form with all profile fields
+
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { client } from "@/utils/orpc";
+
+interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface ProfileFormProps {
+  profile: UserProfile | null;
+  onSuccess?: () => void;
+}
+
+interface FormErrors {
+  name?: string;
+  email?: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export function ProfileForm({ profile, onSuccess }: ProfileFormProps) {
+  const queryClient = useQueryClient();
+  const isEditing = !!profile;
+
+  const [formData, setFormData] = useState({
+    name: profile?.name ?? "",
+    email: profile?.email ?? "",
+    bio: profile?.bio ?? "",
+    avatarUrl: profile?.avatarUrl ?? "",
+  });
+
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const validateForm = (): boolean => {
+    const newErrors: FormErrors = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = "Name is required";
+    } else if (formData.name.length > 100) {
+      newErrors.name = "Name must be 100 characters or less";
+    }
+
+    if (!formData.email.trim()) {
+      newErrors.email = "Email is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = "Invalid email format";
+    }
+
+    if (formData.bio && formData.bio.length > 500) {
+      newErrors.bio = "Bio must be 500 characters or less";
+    }
+
+    if (formData.avatarUrl && formData.avatarUrl.trim()) {
+      try {
+        new URL(formData.avatarUrl);
+      } catch {
+        newErrors.avatarUrl = "Invalid URL format";
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      return client.userProfiles.create({
+        name: data.name,
+        email: data.email,
+        bio: data.bio || undefined,
+        avatarUrl: data.avatarUrl || undefined,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["userProfiles"] });
+      toast.success("Profile created successfully");
+      onSuccess?.();
+    },
+    onError: (error) => {
+      toast.error(`Failed to create profile: ${error.message}`);
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      if (!profile) throw new Error("No profile to update");
+      return client.userProfiles.update({
+        id: profile.id,
+        name: data.name,
+        email: data.email,
+        bio: data.bio || null,
+        avatarUrl: data.avatarUrl || null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["userProfiles"] });
+      toast.success("Profile updated successfully");
+      onSuccess?.();
+    },
+    onError: (error) => {
+      toast.error(`Failed to update profile: ${error.message}`);
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    if (isEditing) {
+      updateMutation.mutate(formData);
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  const handleChange = (field: keyof typeof formData) => (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    setFormData((prev) => ({ ...prev, [field]: e.target.value }));
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{isEditing ? "Edit Profile" : "Create Profile"}</CardTitle>
+        <CardDescription>
+          {isEditing
+            ? "Update your profile information"
+            : "Set up your profile to get started"}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <div className="space-y-2">
+            <Label htmlFor="name">Name *</Label>
+            <Input
+              id="name"
+              placeholder="Enter your name"
+              value={formData.name}
+              onChange={handleChange("name")}
+              aria-invalid={!!errors.name}
+              disabled={isPending}
+            />
+            {errors.name && (
+              <p className="text-destructive text-xs">{errors.name}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email">Email *</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="Enter your email"
+              value={formData.email}
+              onChange={handleChange("email")}
+              aria-invalid={!!errors.email}
+              disabled={isPending}
+            />
+            {errors.email && (
+              <p className="text-destructive text-xs">{errors.email}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="bio">Bio</Label>
+            <Textarea
+              id="bio"
+              placeholder="Tell us about yourself (optional)"
+              value={formData.bio}
+              onChange={handleChange("bio")}
+              aria-invalid={!!errors.bio}
+              disabled={isPending}
+            />
+            <p className="text-muted-foreground text-xs">
+              {formData.bio.length}/500 characters
+            </p>
+            {errors.bio && (
+              <p className="text-destructive text-xs">{errors.bio}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="avatarUrl">Avatar URL</Label>
+            <Input
+              id="avatarUrl"
+              type="url"
+              placeholder="https://example.com/avatar.jpg (optional)"
+              value={formData.avatarUrl}
+              onChange={handleChange("avatarUrl")}
+              aria-invalid={!!errors.avatarUrl}
+              disabled={isPending}
+            />
+            {errors.avatarUrl && (
+              <p className="text-destructive text-xs">{errors.avatarUrl}</p>
+            )}
+          </div>
+
+          <div className="flex gap-2 pt-4">
+            <Button type="submit" disabled={isPending}>
+              {isPending
+                ? isEditing
+                  ? "Saving..."
+                  : "Creating..."
+                : isEditing
+                  ? "Save Changes"
+                  : "Create Profile"}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+Success Criteria:
+Automated Verification:
+
+
+TypeScript compiles: `bun run typecheck`
+
+No lint errors: `bun run lint`
+Manual Verification:
+
+
+Form renders correctly with all fields
+
+Validation errors display properly
+
+Character counter updates for bio field
+Phase 4: Frontend - Settings Page Integration
+Overview
+Integrate the profile form into the settings page with full CRUD capabilities.
+
+Changes Required:
+1. Update Settings Page
+File: /apps/web/src/app/settings/page.tsx
+
+Changes: Complete rewrite with profile management
+
+"use client";
+
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ProfileForm } from "@/components/profile-form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { orpc, client } from "@/utils/orpc";
+
+function ProfileSkeleton() {
+  return (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-4 w-48" />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProfileDisplay({ 
+  profile, 
+  onEdit, 
+  onDelete 
+}: { 
+  profile: {
+    id: string;
+    name: string;
+    email: string;
+    bio: string | null;
+    avatarUrl: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-4">
+            {profile.avatarUrl && (
+              <img
+                src={profile.avatarUrl}
+                alt={profile.name}
+                className="size-16 rounded-full object-cover ring-2 ring-border"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            )}
+            <div>
+              <CardTitle>{profile.name}</CardTitle>
+              <CardDescription>{profile.email}</CardDescription>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={onEdit}>
+              Edit
+            </Button>
+            <Button variant="destructive" size="sm" onClick={onDelete}>
+              Delete
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      {profile.bio && (
+        <CardContent>
+          <div className="space-y-1">
+            <p className="font-medium text-sm">Bio</p>
+            <p className="text-muted-foreground text-sm">{profile.bio}</p>
+          </div>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
+export default function SettingsPage() {
+  const queryClient = useQueryClient();
+  const [isEditing, setIsEditing] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  const { data: profile, isLoading, error } = useQuery({
+    ...orpc.userProfiles.get.queryOptions(),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!profile) throw new Error("No profile to delete");
+      return client.userProfiles.delete({ id: profile.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["userProfiles"] });
+      setShowDeleteDialog(false);
+      toast.success("Profile deleted successfully");
+    },
+    onError: (error) => {
+      toast.error(`Failed to delete profile: ${error.message}`);
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto max-w-2xl px-4 py-8">
+        <div className="mb-6">
+          <h1 className="font-bold text-2xl">Settings</h1>
+          <p className="text-muted-foreground">Manage your profile</p>
+        </div>
+        <ProfileSkeleton />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto max-w-2xl px-4 py-8">
+        <div className="mb-6">
+          <h1 className="font-bold text-2xl">Settings</h1>
+          <p className="text-muted-foreground">Manage your profile</p>
+        </div>
+        <Card>
+          <CardContent className="py-8">
+            <div className="text-center">
+              <p className="text-destructive">Failed to load profile</p>
+              <p className="mt-1 text-muted-foreground text-sm">
+                {error instanceof Error ? error.message : "Unknown error"}
+              </p>
+              <Button
+                className="mt-4"
+                variant="outline"
+                onClick={() => queryClient.invalidateQueries({ queryKey: ["userProfiles"] })}
+              >
+                Try Again
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Show create form if no profile exists
+  if (!profile) {
+    return (
+      <div className="container mx-auto max-w-2xl px-4 py-8">
+        <div className="mb-6">
+          <h1 className="font-bold text-2xl">Settings</h1>
+          <p className="text-muted-foreground">Create your profile to get started</p>
+        </div>
+        <ProfileForm profile={null} />
+      </div>
+    );
+  }
+
+  // Show edit form
+  if (isEditing) {
+    return (
+      <div className="container mx-auto max-w-2xl px-4 py-8">
+        <div className="mb-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="font-bold text-2xl">Settings</h1>
+              <p className="text-muted-foreground">Edit your profile</p>
+            </div>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+        <ProfileForm 
+          profile={profile} 
+          onSuccess={() => setIsEditing(false)} 
+        />
+      </div>
+    );
+  }
+
+  // Show profile display
+  return (
+    <div className="container mx-auto max-w-2xl px-4 py-8">
+      <div className="mb-6">
+        <h1 className="font-bold text-2xl">Settings</h1>
+        <p className="text-muted-foreground">Manage your profile</p>
+      </div>
+      
+      <ProfileDisplay
+        profile={profile}
+        onEdit={() => setIsEditing(true)}
+        onDelete={() => setShowDeleteDialog(true)}
+      />
+
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Profile</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete your profile? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteDialog(false)}
+              disabled={deleteMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete Profile"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+Success Criteria:
+Automated Verification:
+
+
+TypeScript compiles: `bun run typecheck`
+
+No lint errors: `bun run lint`
+
+Build succeeds: `bun run build`
+Manual Verification:
+
+
+Navigate to /settings - shows create form when no profile
+
+Create profile - form submits, shows profile display
+
+Edit profile - edit button works, form pre-populated
+
+Delete profile - confirmation dialog works, profile removed
+
+Toast notifications appear for all actions
+
+Error states display correctly
+Phase 5: Final Integration & Testing
+Overview
+Verify complete integration and ensure all pieces work together.
+
+Changes Required:
+1. Update orpc.ts exports (if needed)
+File: /apps/web/src/utils/orpc.ts
+
+Changes: Verify client export is available (should already be exported)
+
+The file already exports client which is needed for mutations:
+
+export const client: AppRouterClient = createORPCClient(link);
+Success Criteria:
+Automated Verification:
+
+
+Full type check passes: `bun run typecheck`
+
+Lint passes: `bun run lint`
+
+Build succeeds: `bun run build`
+
+Development server starts: `bun run dev`
+Manual Verification:
+
+
+Complete CRUD flow works end-to-end:
+1. Navigate to /settings
+
+2. Create a new profile with all fields
+
+3. View the profile display
+
+4. Edit the profile, change some fields
+
+5. Verify changes persisted
+
+6. Delete the profile
+
+7. Verify form reappears for creation
+
+
+Validation works:
+1. Submit empty form - see required field errors
+
+2. Enter invalid email - see email format error
+
+3. Enter bio > 500 chars - see character limit error
+
+4. Enter invalid URL - see URL format error
+
+
+Edge cases:
+1. Clear optional fields (bio, avatar) and save
+
+2. Rapid form submissions don't cause issues
+
+3. Refresh page maintains state correctly
+
+Testing Strategy
+Unit Tests:
+Zod schema validation for all input types
+Form validation logic (name, email, bio, avatarUrl)
+API handler response formatting
+Integration Tests:
+Database operations (insert, select, update, delete)
+API endpoint responses for valid/invalid inputs
+TanStack Query cache invalidation
+Manual Testing Steps:
+1. Start fresh database, verify no profile exists
+
+2. Create profile with all fields filled
+
+3. Create profile with only required fields
+
+4. Update each field individually
+
+5. Clear optional fields (set to empty)
+
+6. Delete profile and recreate
+
+7. Test concurrent operations (open in two tabs)
+
+8. Verify toast notifications for all success/error cases
+
+9. Test form with very long inputs at boundary limits
+
+10. Verify avatar image loading and error handling
+
+Performance Considerations
+**Query Caching**: TanStack Query caches profile data, reducing API calls
+**Optimistic Updates**: Consider adding for better UX (optional enhancement)
+**Form State**: Local state management avoids unnecessary re-renders
+**Image Loading**: Avatar uses `onError` handler for graceful fallback
+Migration Notes
+Initial Deployment:
+
+1. Run bun run db:generate to create migration files
+
+2. Run bun run db:push to apply schema to database
+
+3. Deploy updated API package
+
+4. Deploy updated web app
+
+Rollback Plan:
+
+1. Schema changes are additive (new table), safe to keep
+
+2. API router can be removed from appRouter
+
+3. Settings page can be reverted to placeholder
+
+Future Considerations:
+
+Add authentication before making this multi-user
+Add user ID foreign key when auth is implemented
+Consider soft delete instead of hard delete
+Add profile picture upload with cloud storage
+Files to Create/Modify Summary
+| File | Action | Description |
+
+|------|--------|-------------|
+
+| /apps/web/db/src/schema/index.ts | Modify | Add userProfiles table definition |
+
+| /packages/api/src/routers/user-profiles.ts | Create | Full CRUD router with Zod validation |
+
+| /packages/api/src/routers/index.ts | Modify | Register userProfilesRouter |
+
+| /apps/web/src/components/profile-form.tsx | Create | Reusable profile form component |
+
+| /apps/web/src/app/settings/page.tsx | Modify | Complete settings page with CRUD UI |
+
+Summary
+The implementation plan provides a complete, actionable guide for adding user profile management to your Next.js application, following the existing codebase patterns exactly.
+
+Key Components:
+1. Database Schema (Phase 1): A new userProfiles table using Drizzle ORM with fields for name, email, bio, avatarUrl, and timestamps.
+
+2. API Router (Phase 2): An ORPC router with full CRUD operations (get, getById, create, update, delete) using Zod for validation.
+
+3. Profile Form Component (Phase 3): A reusable React component with client-side validation, error handling, and TanStack Query mutations.
+
+4. Settings Page (Phase 4): Complete settings page integration showing profile display, edit mode, and delete confirmation dialog.
+
+5. Testing Strategy (Phase 5): Both automated (TypeScript, lint, build) and manual verification steps.
+
+What Makes This Plan Actionable:
+**Specific file paths** based on actual codebase structure
+**Complete code examples** following existing patterns (CVA, Radix, ORPC, Drizzle)
+**Separated automated vs manual verification** criteria
+**Clear scope boundaries** (what we're NOT doing)
+**Migration and rollback notes** for deployment

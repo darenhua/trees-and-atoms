@@ -4,7 +4,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 
 import "../index.css";
 import { AppSidebar } from "@/components/app-sidebar";
-import Header from "@/components/header";
 import Providers from "@/components/providers";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
@@ -38,7 +37,7 @@ export default function RootLayout({
             <AppSidebar />
             <SidebarInset>
               <div className="grid h-full grid-rows-[auto_1fr]">
-                <Header />
+                {/* <Header /> */}
                 {children}
               </div>
             </SidebarInset>

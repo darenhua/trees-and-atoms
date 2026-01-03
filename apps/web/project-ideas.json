@@ -1,0 +1,146 @@
+[
+  {
+    "id": "0d67bfc1-1e83-4646-b344-44566e890bc6",
+    "title": "LinkedIn Networking Graph Visualizer",
+    "description": "A tool that creates a visual graph of LinkedIn connections using D3, showing relationship strength through eigenvector centrality. It listens for names (via audio), matches them to LinkedIn profiles, and highlights common ground between you and new connections. Includes a conference networking use case where attendees scan QR codes to connect.",
+    "exactDescription": "Create an account by inputting your linkedin. Store graph data structure as a file, persist people when they speak their name. Use d3 to make a graph where edges are linkedin connections, and size and color is eigenvector centrality. Animation of the node popping up, with animation for that node based on how confident the LLM is that there is common ground between you two. FIND SIMILARITIES BETWEEN MYSELF (columbia, nyc) with people just connected. Fallback mechanism: proxycurl initially, phantombuster - linkedin post commenter exports, perplexity api for enrichment. Agent that highlights the most likely linkedin profile given ai sus. Listen to someone's name via audio fast and reliably. QR code main app, scanned triggers UI list of profiles. Setting page for you to tweak your long description. Hits the backend endpoint to generate start of conversation. WOW JUST SERVE A CONFERENCE POST-CONFERENCE AND YOU GOT GOLD DAREN.",
+    "tags": [
+      "Networking",
+      "LinkedIn",
+      "AI",
+      "Conferences",
+      "Graph Visualization",
+      "D3"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/AI Startup School Project.md",
+    "obsidianTitle": "AI Startup School Project.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:07:37.321Z"
+  },
+  {
+    "id": "f5d0375c-2bfe-4345-bc4f-455cd370dc30",
+    "title": "LinkedIn Network Visualizer",
+    "description": "A tool that visualizes LinkedIn connections as an interactive graph, using D3 to display network relationships where node size and color represent eigenvector centrality. The tool finds similarities between you and new connections, with AI-powered confidence animations showing potential common ground.",
+    "exactDescription": "Create an account by inputting your linkedin. Store graph data structure as a file. Use d3 to make a graph where edges are linkedin connections, and size and color is eigenvector centrality. Animation of the node popping up, with animation for that node based on how confident the LLM is that there is common ground between you two. FIND SIMILARITIES BETWEEN MYSELF (columbia, nyc) with people just connected.",
+    "tags": [
+      "LinkedIn",
+      "Networking",
+      "AI",
+      "Data Visualization",
+      "D3",
+      "Graph Theory"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/AI Startup School Project.md",
+    "obsidianTitle": "AI Startup School Project.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:08:33.100Z"
+  },
+  {
+    "id": "5d571eef-939e-4172-bbfe-d80667f962c5",
+    "title": "Conference Networking Tool",
+    "description": "A post-conference networking service that helps attendees connect via QR codes, LinkedIn profile matching, and AI-generated conversation starters. Uses audio transcription to capture names, matches profiles via substring search, and creates connection edges between verified attendees.",
+    "exactDescription": "WOW JUST SERVE A CONFERENCE POST-CONFERENCE AND YOU GOT GOLD DAREN. Qr code main app. Scanned, sus/darenhua/friend. Type form like first name. Triggers a UI list of profiles. Setting page for you to tweak your long description. Inserts into database with reference to scraped profile if exists. This is a table called 'verified attendees'. Hits the backend endpoint to generate start of conversation. Since gene scanned Daren's QR code, create a connection edge between Daren and gene. Listen to someone's name via audio fast and reliably.",
+    "tags": [
+      "Conferences",
+      "Networking",
+      "QR Code",
+      "LinkedIn",
+      "AI",
+      "Events"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/AI Startup School Project.md",
+    "obsidianTitle": "AI Startup School Project.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:08:33.100Z"
+  },
+  {
+    "id": "0c37fb6b-e624-4942-ad57-6f9b25e4afe0",
+    "title": "Loom-Based Sales Automation Landing Page",
+    "description": "A landing page tool that replaces sales meetings with Loom videos, detects viewer emails, and automatically sends personalized follow-up cold emails to warmed-up prospects who watched the video.",
+    "exactDescription": "landing page that does what posthog did with, don't want to do a sales meeting? check out our loom. then the loom detects your email and we send a cold email (after they are much more warmed because they understand our product and probably want it after the loom) asking hey saw that you saw the loom, do you possibly have any time tomorrow we can chat about it and I can show you how it might be useful for your company?",
+    "tags": [
+      "Sales",
+      "Marketing Automation",
+      "Cold Email",
+      "Landing Pages",
+      "Lead Generation",
+      "SaaS"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/All In/GTM Landing Page.md",
+    "obsidianTitle": "GTM Landing Page.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:10:22.386Z"
+  },
+  {
+    "id": "3c81b48d-85c0-4f54-abf2-ea0aefc7729f",
+    "title": "Habit Tracker Chrome Extension",
+    "description": "A Chrome extension that replaces the default new tab with a habit tracker featuring GitHub-style heatmaps to visualize daily habit completion and motivate users to maintain streaks.",
+    "exactDescription": "The goal is to create a chrome extension that replaces my default chrome tab to be one that is a habit tracker. The habit tracker should motivate me to not skip a day twice, by visualizing the days where I've succeeded through a github commit history style heat-map. The website will display yearly heatmaps and weekly habit trackers for myself. To log a habit, we show a modal that has a form that asks if each habit was completed for the day. This logging modal needs to be shown only once a day, if a habit was not already logged.",
+    "tags": [
+      "Chrome Extension",
+      "Productivity",
+      "Habit Tracking",
+      "Personal Development",
+      "Visualization"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/All In/HabitTracker.md",
+    "obsidianTitle": "HabitTracker.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:10:39.035Z"
+  },
+  {
+    "id": "5408e095-ba95-4c0b-ae6f-5082721eebab",
+    "title": "HW Center - Student Assignment Aggregator",
+    "description": "An AI-powered app that helps students figure out their homework assignments by continuously scanning multiple sources (Canvas, Gradescope, syllabi, email, Ed Discussion boards, class websites) and consolidating them into an organized, updated todo list. Solves the problem of spending 10-15 minutes checking multiple platforms to understand weekly responsibilities.",
+    "exactDescription": "The goal is to try to build an app to help students figure out what tf their hw assignments actually are. It always takes 10-15 minutes to figure out what homework you actually have to log onto canvas, then maybe check gradescope just in case, then check email. Combine that across all classes and I find myself manually creating todo lists of my responsibilites for the week in advance because there's just too much information and too many information sources. Ai agents that continuously scan syllabus, canvas, and more, and email, and gives an organized updated thing.",
+    "tags": [
+      "AI",
+      "Education",
+      "Productivity",
+      "Students",
+      "Automation",
+      "Agents"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/All In/HomeworkCenter.md",
+    "obsidianTitle": "HomeworkCenter.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:10:57.425Z"
+  },
+  {
+    "id": "853b86eb-e33b-47be-ab24-56aad85c2aaf",
+    "title": "Life Table",
+    "description": "An app designed to help users work on and manage projects they care about",
+    "exactDescription": "Life Table is a very very cool app carefully designed to help you work on the projects you care about.",
+    "tags": ["Productivity", "App", "Project Management"],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/All In/Life Table Day 1 Post Script.md",
+    "obsidianTitle": "Life Table Day 1 Post Script.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:11:09.230Z"
+  },
+  {
+    "id": "1ec7dcc3-248f-451b-ae90-93a9cc9c91f9",
+    "title": "Hyper-Personalized AI Content Digest",
+    "description": "An AI-powered notification and content curation service that goes beyond broad digests like ChatGPT Pulse, allowing users to sign up for extremely personalized notifications and content delivery based on their specific preferences, work context, and engagement patterns.",
+    "exactDescription": "in the future AI driven world, one-size-fits-all advertising isn't going to exist. when hyper-personalized software is attainable and abundant, people will get automatically connected to services that the customers probably would actually want. People would see the content that they would actually probably want to see based on the work they've been doing. People read the news that would actually probably benefit them. A primitive version of this is proven by chatgpt pulse. People want a digest that AI does on their behalf, personalized to the content theyve been seeing and engaging with. However, pulse is broad. I should be able to sign up for notifications on an even more personalized basis. I want to receive an email of twitter inspiration that looks like claude that uses serif fonts...",
+    "tags": [
+      "AI",
+      "Personalization",
+      "Content Curation",
+      "Notifications",
+      "Email",
+      "Consumer Tech"
+    ],
+    "obsidianFilepath": "/Users/lellyo/Documents/obisidian vaults/Vault ⚜️/All In/New Marketing Manifesto.md",
+    "obsidianTitle": "New Marketing Manifesto.md",
+    "completedAt": null,
+    "startedAt": null,
+    "createdAt": "2025-12-29T19:11:40.797Z"
+  }
+]

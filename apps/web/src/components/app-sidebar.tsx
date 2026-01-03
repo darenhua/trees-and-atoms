@@ -1,11 +1,17 @@
+"use client";
+
 import {
-  Calendar01Icon,
+  AtomIcon,
+  Building06Icon,
   Home01Icon,
   InboxIcon,
-  Search01Icon,
+  MicroscopeIcon,
   Settings01Icon,
+  ToolsIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import {
   Sidebar,
@@ -20,33 +26,45 @@ import {
 
 const items = [
   {
-    title: "Home",
-    url: "#",
+    title: "Dashboard",
+    url: "/dashboard",
     icon: Home01Icon,
   },
   {
-    title: "Inbox",
-    url: "#",
+    title: "Atoms",
+    url: "/atoms",
+    icon: AtomIcon,
+  },
+  {
+    title: "Treasure Trove",
+    url: "/treasure-trove",
     icon: InboxIcon,
   },
   {
-    title: "Calendar",
-    url: "#",
-    icon: Calendar01Icon,
+    title: "Workshop",
+    url: "/workshop",
+    icon: ToolsIcon,
   },
   {
-    title: "Search",
-    url: "#",
-    icon: Search01Icon,
+    title: "Pavilion",
+    url: "/pavilion",
+    icon: Building06Icon,
+  },
+  {
+    title: "Research",
+    url: "/research",
+    icon: MicroscopeIcon,
   },
   {
     title: "Settings",
-    url: "#",
+    url: "/settings",
     icon: Settings01Icon,
   },
 ];
 
 export function AppSidebar() {
+  const pathname = usePathname();
+
   return (
     <Sidebar>
       <SidebarContent>
@@ -56,11 +74,14 @@ export function AppSidebar() {
             <SidebarMenu>
               {items.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <a href={item.url}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname.startsWith(item.url)}
+                  >
+                    <Link href={item.url}>
                       <HugeiconsIcon icon={item.icon} />
                       <span>{item.title}</span>
-                    </a>
+                    </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

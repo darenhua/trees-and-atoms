@@ -1,0 +1,526 @@
+User Profiles CRUD Feature Implementation Plan
+Overview
+Implement a complete CRUD (Create, Read, Update, Delete) feature for managing user profiles with name, email, bio, and avatar URL fields. This feature will follow the existing patterns established by the projectIdeas entity in the codebase.
+
+Current State Analysis
+What Exists Now:
+**Database**: Drizzle ORM with PostgreSQL (`/apps/web/db/src/index.ts`, lines 1-6)
+**Schema**: Empty schema file at `/apps/web/db/src/schema/index.ts` - needs entity definitions
+**API Layer**: oRPC with type-safe routers at `/packages/api/src/routers/`
+**Frontend**: React 19 + Next.js 15 with TanStack Query + oRPC client utilities (`/apps/web/src/utils/orpc.ts`, lines 1-27)
+Key Patterns Discovered:
+1. Entity Definition Pattern (from projectIdeas):
+
+- Drizzle schema in @product/db/schema/index
+
+- oRPC router in @product/api/routers/
+
+- CRUD operations via publicProcedure with Zod validation
+
+2. Frontend Pattern (from post-database-business-idea/page.tsx, lines 1-211):
+
+- useQuery with orpc.[entity].list.queryOptions()
+
+- useMutation with orpc.[entity].[create|update|delete].mutationOptions()
+
+- queryClient.invalidateQueries() on success
+
+3. UI Components (shadcn/ui):
+
+- Card, CardHeader, CardTitle, CardDescription, CardContent
+
+- Input, Textarea, Button
+
+Desired End State
+After implementation:
+
+1. A userProfiles table exists in PostgreSQL with fields: id, name, email, bio, avatarUrl, createdAt, updatedAt
+
+2. An oRPC router provides type-safe CRUD endpoints: list, getById, create, update, delete
+
+3. A frontend page at /profiles allows users to view, create, edit, and delete profiles
+
+4. All operations have proper validation using Zod schemas
+
+5. Error handling provides clear feedback via toast notifications
+
+Verification:
+Database migration applies successfully
+All CRUD operations work via the frontend UI
+Validation errors display appropriately
+Type safety maintained throughout the stack
+What We're NOT Doing
+**Authentication/Authorization**: This plan assumes profiles are public or auth is handled separately
+**Image Upload**: Avatar URL is a simple string field, not a file upload feature
+**Pagination**: Initial implementation returns all profiles (can be added later)
+**Search/Filtering**: Basic list view only
+**Profile Relationships**: No foreign key relationships to other entities
+Phase 1: Database Schema
+Overview
+Define the userProfiles table in the Drizzle schema and run migrations.
+
+Changes Required:
+1. Schema Definition
+File: /apps/web/db/src/schema/index.ts
+
+Changes: Add userProfiles table definition
+
+import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const userProfiles = pgTable("user_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  bio: text("bio"),
+  avatarUrl: text("avatar_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Type inference for use in application
+export type UserProfile = typeof userProfiles.$inferSelect;
+export type NewUserProfile = typeof userProfiles.$inferInsert;
+Success Criteria:
+Automated Verification:
+
+
+Run `bun run db:generate` - generates migration file without errors
+
+Run `bun run db:push` - applies schema to database
+
+Run `bun run db:studio` - can view `user_profiles` table in Drizzle Studio
+Manual Verification:
+
+
+Table exists in PostgreSQL with correct columns
+
+Default values work (id, createdAt, updatedAt)
+
+Email uniqueness constraint is enforced
+Phase 2: oRPC Router
+Overview
+Create a type-safe API router for user profile CRUD operations following the existing stats/streaming router patterns.
+
+Changes Required:
+1. User Profiles Router
+File: /packages/api/src/routers/user-profiles.ts (new file)
+
+Changes: Create complete CRUD router
+
+import { db } from "@product/db";
+import { userProfiles } from "@product/db/schema/index";
+import { ORPCError } from "@orpc/client";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { publicProcedure } from "../index";
+
+// Zod schemas for validation
+const userProfileSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email("Invalid email format"),
+  bio: z.string().nullable(),
+  avatarUrl: z.string().url("Invalid URL format").nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+
+const createUserProfileSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100, "Name too long"),
+  email: z.string().email("Invalid email format"),
+  bio: z.string().max(500, "Bio too long").optional(),
+  avatarUrl: z.string().url("Invalid URL format").optional(),
+});
+
+const updateUserProfileSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(100).optional(),
+  email: z.string().email().optional(),
+  bio: z.string().max(500).optional().nullable(),
+  avatarUrl: z.string().url().optional().nullable(),
+});
+
+export const userProfilesRouter = {
+  // List all profiles
+  list: publicProcedure
+    .output(z.array(userProfileSchema))
+    .handler(async () => {
+      const profiles = await db.select().from(userProfiles);
+      return profiles;
+    }),
+
+  // Get single profile by ID
+  getById: publicProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .output(userProfileSchema.nullable())
+    .handler(async ({ input }) => {
+      const [profile] = await db
+        .select()
+        .from(userProfiles)
+        .where(eq(userProfiles.id, input.id));
+      return profile ?? null;
+    }),
+
+  // Create new profile
+  create: publicProcedure
+    .input(createUserProfileSchema)
+    .output(userProfileSchema)
+    .handler(async ({ input }) => {
+      const [profile] = await db
+        .insert(userProfiles)
+        .values({
+          name: input.name,
+          email: input.email,
+          bio: input.bio ?? null,
+          avatarUrl: input.avatarUrl ?? null,
+        })
+        .returning();
+
+      if (!profile) {
+        throw new ORPCError("INTERNAL_SERVER_ERROR", "Failed to create profile");
+      }
+
+      return profile;
+    }),
+
+  // Update existing profile
+  update: publicProcedure
+    .input(updateUserProfileSchema)
+    .output(userProfileSchema)
+    .handler(async ({ input }) => {
+      const { id, ...updates } = input;
+
+      const cleanUpdates = Object.fromEntries(
+        Object.entries(updates).filter(([_, v]) => v !== undefined)
+      );
+
+      if (Object.keys(cleanUpdates).length === 0) {
+        throw new ORPCError("BAD_REQUEST", "No fields to update");
+      }
+
+      const [profile] = await db
+        .update(userProfiles)
+        .set({ ...cleanUpdates, updatedAt: new Date() })
+        .where(eq(userProfiles.id, id))
+        .returning();
+
+      if (!profile) {
+        throw new ORPCError("NOT_FOUND", "Profile not found");
+      }
+
+      return profile;
+    }),
+
+  // Delete profile
+  delete: publicProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .output(z.object({ success: z.boolean() }))
+    .handler(async ({ input }) => {
+      const [deleted] = await db
+        .delete(userProfiles)
+        .where(eq(userProfiles.id, input.id))
+        .returning();
+
+      if (!deleted) {
+        throw new ORPCError("NOT_FOUND", "Profile not found");
+      }
+
+      return { success: true };
+    }),
+};
+2. Register Router in App Router
+File: /packages/api/src/routers/index.ts
+
+Changes: Import and add userProfilesRouter
+
+import { userProfilesRouter } from "./user-profiles";
+
+export const appRouter = {
+  healthCheck: publicProcedure.handler(() => "OK"),
+  stats: statsRouter,
+  streaming: streamingRouter,
+  projectIdeas: projectIdeasRouter,
+  userProfiles: userProfilesRouter,  // Add this line
+};
+Success Criteria:
+Automated Verification:
+
+
+TypeScript compiles without errors: `bun run typecheck`
+
+API endpoint responds at `/api/rpc` with userProfiles methods
+Manual Verification:
+
+
+Create, update, delete operations work via API
+
+Validation errors return appropriate error messages
+Phase 3: Frontend Page
+Overview
+Create a profile management page with form for creating/editing profiles and a list view.
+
+Changes Required:
+1. User Profiles Page
+File: /apps/web/src/app/profiles/page.tsx (new file)
+
+"use client";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card, CardContent, CardDescription, CardHeader, CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { orpc, queryClient } from "@/utils/orpc";
+
+type EditingProfile = {
+  id: string;
+  name: string;
+  email: string;
+  bio: string;
+  avatarUrl: string;
+};
+
+export default function ProfilesPage() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [editingProfile, setEditingProfile] = useState<EditingProfile | null>(null);
+
+  const { data: profiles, isLoading } = useQuery({
+    ...orpc.userProfiles.list.queryOptions(),
+  });
+
+  const createMutation = useMutation({
+    ...orpc.userProfiles.create.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["userProfiles", "list"] });
+      setName(""); setEmail(""); setBio(""); setAvatarUrl("");
+    },
+  });
+
+  const updateMutation = useMutation({
+    ...orpc.userProfiles.update.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["userProfiles", "list"] });
+      setEditingProfile(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    ...orpc.userProfiles.delete.mutationOptions(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["userProfiles", "list"] });
+    },
+  });
+
+  const handleCreate = () => {
+    if (!name || !email) return;
+    createMutation.mutate({
+      name, email,
+      bio: bio || undefined,
+      avatarUrl: avatarUrl || undefined,
+    });
+  };
+
+  const handleUpdate = () => {
+    if (!editingProfile) return;
+    updateMutation.mutate({
+      id: editingProfile.id,
+      name: editingProfile.name,
+      email: editingProfile.email,
+      bio: editingProfile.bio || null,
+      avatarUrl: editingProfile.avatarUrl || null,
+    });
+  };
+
+  return (
+    <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="mb-6">
+        <h1 className="font-bold text-2xl">User Profiles</h1>
+        <p className="text-muted-foreground text-sm">Manage user profiles</p>
+      </div>
+
+      {/* Create Form */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Add New Profile</CardTitle>
+          <CardDescription>Create a new user profile</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Input onChange={(e) => setName(e.target.value)} placeholder="Name *" value={name} />
+            <Input onChange={(e) => setEmail(e.target.value)} placeholder="Email *" type="email" value={email} />
+          </div>
+          <Textarea onChange={(e) => setBio(e.target.value)} placeholder="Bio (optional)" value={bio} />
+          <Input onChange={(e) => setAvatarUrl(e.target.value)} placeholder="Avatar URL (optional)" value={avatarUrl} />
+          <Button disabled={createMutation.isPending || !name || !email} onClick={handleCreate}>
+            {createMutation.isPending ? "Creating..." : "Create Profile"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Edit Form (shown when editing) */}
+      {editingProfile && (
+        <Card className="mb-6 border-primary">
+          <CardHeader>
+            <CardTitle>Edit Profile</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <Input onChange={(e) => setEditingProfile({ ...editingProfile, name: e.target.value })} value={editingProfile.name} />
+              <Input onChange={(e) => setEditingProfile({ ...editingProfile, email: e.target.value })} type="email" value={editingProfile.email} />
+            </div>
+            <Textarea onChange={(e) => setEditingProfile({ ...editingProfile, bio: e.target.value })} value={editingProfile.bio} />
+            <Input onChange={(e) => setEditingProfile({ ...editingProfile, avatarUrl: e.target.value })} value={editingProfile.avatarUrl} />
+            <div className="flex gap-2">
+              <Button disabled={updateMutation.isPending} onClick={handleUpdate}>Save</Button>
+              <Button onClick={() => setEditingProfile(null)} variant="outline">Cancel</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Profiles List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>All Profiles</CardTitle>
+          <CardDescription>{isLoading ? "Loading..." : `${profiles?.length ?? 0} profiles`}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <p className="text-muted-foreground">Loading...</p>
+          ) : profiles?.length === 0 ? (
+            <p className="text-muted-foreground">No profiles yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {profiles?.map((profile) => (
+                <Card key={profile.id}>
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        {profile.avatarUrl && (
+                          <img alt={profile.name} className="h-10 w-10 rounded-full object-cover" src={profile.avatarUrl} />
+                        )}
+                        <div>
+                          <CardTitle className="text-lg">{profile.name}</CardTitle>
+                          <CardDescription>{profile.email}</CardDescription>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button onClick={() => setEditingProfile({
+                          id: profile.id,
+                          name: profile.name,
+                          email: profile.email,
+                          bio: profile.bio ?? "",
+                          avatarUrl: profile.avatarUrl ?? "",
+                        })} size="sm" variant="outline">Edit</Button>
+                        <Button disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate({ id: profile.id })} size="sm" variant="destructive">Delete</Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  {profile.bio && <CardContent><p className="text-muted-foreground text-sm">{profile.bio}</p></CardContent>}
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+2. Add Navigation Link
+File: /apps/web/src/components/app-sidebar.tsx
+
+Changes: Add Profiles link to sidebar items array
+
+Success Criteria:
+Automated Verification:
+
+
+`bun run build` succeeds
+
+`bun run lint` passes
+Manual Verification:
+
+
+Navigate to `/profiles` - page loads
+
+Create, edit, delete profiles work correctly
+
+Form validation prevents empty required fields
+Phase 4: Validation & Error Handling
+Overview
+Enhance validation messages and error handling for better UX.
+
+Changes Required:
+Add inline validation feedback for form fields
+Add `onError` callbacks to mutations for toast notifications
+Handle duplicate email constraint errors
+Success Criteria:
+Automated Verification:
+
+
+TypeScript compiles without errors
+Manual Verification:
+
+
+Submit empty form shows validation errors
+
+Duplicate email shows appropriate error
+
+Success/error toasts appear correctly
+Testing Strategy
+Unit Tests:
+
+Test Zod schemas for validation edge cases
+Test router handlers with mocked database
+Integration Tests:
+
+Test full CRUD flow via oRPC client
+Test database constraints (unique email)
+Manual Testing Steps:
+
+1. Start dev server: bun run dev
+
+2. Navigate to /profiles
+
+3. Create profile with all fields
+
+4. Create profile with only required fields
+
+5. Try creating profile with duplicate email
+
+6. Edit an existing profile
+
+7. Delete a profile
+
+8. Verify data persists after refresh
+
+Summary
+| Layer | Pattern Source | New Implementation |
+
+|-------|----------------|-------------------|
+
+| Schema | projectIdeas (inferred) | userProfiles in Drizzle |
+
+| Router | statsRouter, streamingRouter | userProfilesRouter with CRUD |
+
+| Frontend | post-database-business-idea/page.tsx | /profiles/page.tsx |
+
+| Validation | Zod schemas | Input/output schemas |
+
+| State | TanStack Query + oRPC | Same pattern |
+
+| UI | shadcn/ui components | Card, Input, Button, Textarea |
+
+Total estimated files:
+
+**New files**: 2 (router + page)
+**Modified files**: 2 (schema + appRouter index + sidebar)
+**Lines of code**: ~400
+

@@ -71,12 +71,6 @@ function ProgressBar({
   label: string;
   className?: string;
 }) {
-  const getColorClass = (val: number) => {
-    if (val >= 90) return "bg-red-500";
-    if (val >= 70) return "bg-yellow-500";
-    return "bg-purple-600";
-  };
-
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex justify-between text-sm">
@@ -85,10 +79,7 @@ function ProgressBar({
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted">
         <div
-          className={cn(
-            "h-full rounded-full transition-all duration-300",
-            getColorClass(value)
-          )}
+          className={cn("h-full rounded-full transition-all duration-300")}
           style={{ width: `${Math.min(value, 100)}%` }}
         />
       </div>
@@ -174,9 +165,11 @@ function ThresholdChart() {
             y={THRESHOLD_VALUE}
           />
           <Area
+            animationDuration={0}
             dataKey="value"
             fill="url(#fillValue)"
             fillOpacity={0.4}
+            isAnimationActive={false}
             stroke="var(--color-value)"
             strokeWidth={2}
             type="natural"

@@ -37,9 +37,10 @@
     "db:down": "turbo -F @product/db db:down"
   },
   "dependencies": {
+    "@product/env": "workspace:*",
+    "@xyflow/react": "^12.10.0",
     "dotenv": "catalog:",
-    "zod": "catalog:",
-    "@product/env": "workspace:*"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "turbo": "^2.6.3",

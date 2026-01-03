@@ -1,0 +1,136 @@
+{
+  "mergeResult": {
+    "rootBranch": {
+      "id": "root",
+      "planNames": ["plan-1", "plan-2"],
+      "nodes": [
+        {
+          "id": "merged-1-plan-1-plan-2",
+          "type": "merged",
+          "title": "Create User Profiles Schema Definitions with Drizzle ORM",
+          "description": "Both plans involve setting up the schema for user profiles utilizing Drizzle ORM, with plan-1 focusing on database table creation and plan-2 specifying the schema in a TypeScript file.",
+          "contributingPlans": ["plan-1", "plan-2"],
+          "sourceNodes": [
+            {
+              "planName": "plan-1",
+              "originalNodeId": "Define User Profiles Database Schema",
+              "originalTitle": "Define User Profiles Database Schema",
+              "originalDescription": "Create the user_profiles table with UUID primary key, fields for name, email, bio, avatar URL, version column for optimistic locking, and audit log tracking mutations with Drizzle ORM."
+            },
+            {
+              "planName": "plan-2",
+              "originalNodeId": "Create User Profiles Schema",
+              "originalTitle": "Create User Profiles Schema",
+              "originalDescription": "Create a new file at '/Users/lellyo/Desktop/cool-projects/atoms-trees/treasure-trove/product/apps/web/db/src/schema/user-profiles.ts' to define the Drizzle schema for user profiles."
+            }
+          ],
+          "similarityReason": "Both nodes are about defining a schema for user profiles using Drizzle ORM. Though one focuses on the database level and the other on file-based schema, the objectives are connected in supporting the same data structure implementation."
+        }
+      ],
+      "children": [
+        {
+          "id": "branch-2-plan-1",
+          "planNames": ["plan-1"],
+          "nodes": [
+            {
+              "id": "plan-1-node-2",
+              "type": "single",
+              "title": "Create Validation Schemas with Security Rules",
+              "description": "Define Zod schemas for user profiles with validation rules including input sanitization and length constraints for fields like name and email.",
+              "contributingPlans": ["plan-1"]
+            },
+            {
+              "id": "plan-1-node-3",
+              "type": "single",
+              "title": "Implement User Profiles API Router",
+              "description": "Develop the userProfiles router with CRUD operations, audit logging, optimistic locking, and structured error handling using the oRPC framework.",
+              "contributingPlans": ["plan-1"]
+            },
+            {
+              "id": "plan-1-node-4",
+              "type": "single",
+              "title": "Build Profile Management Frontend Interface",
+              "description": "Create a React page to manage user profiles with client-side validation, feature for creating, editing, deleting profiles, and immediate feedback for validation errors using Tailwind and shadcn-style components.",
+              "contributingPlans": ["plan-1"]
+            },
+            {
+              "id": "plan-1-node-5",
+              "type": "single",
+              "title": "Conduct Manual Verification and Testing",
+              "description": "Perform functional and security testing of the user profiles feature, including XSS prevention, URL validation, email normalization, and optimistic locking scenarios.",
+              "contributingPlans": ["plan-1"]
+            }
+          ],
+          "children": [],
+          "branchReason": "plan-1 diverges: \"Create Validation Schemas with Security Rules\""
+        },
+        {
+          "id": "branch-2-plan-2",
+          "planNames": ["plan-2"],
+          "nodes": [
+            {
+              "id": "plan-2-node-2",
+              "type": "single",
+              "title": "Export Schema from Index",
+              "description": "Update the '/Users/lellyo/Desktop/cool-projects/atoms-trees/treasure-trove/product/apps/web/db/src/schema/index.ts' file to export the user profiles schema, replacing empty export with this schema's export.",
+              "contributingPlans": ["plan-2"]
+            },
+            {
+              "id": "plan-2-node-3",
+              "type": "single",
+              "title": "Create Shared Validation Schemas",
+              "description": "Create a new file at '/Users/lellyo/Desktop/cool-projects/atoms-trees/treasure-trove/product/apps/web/db/src/schema/user-profiles.validation.ts' to define Zod validation schemas for user profiles.",
+              "contributingPlans": ["plan-2"]
+            },
+            {
+              "id": "plan-2-node-4",
+              "type": "single",
+              "title": "Create User Profiles Router",
+              "description": "Develop a new ORPC router in the '@product/api' package, likely located in 'packages/api/src/routers/user-profiles.ts', to handle CRUD operations on user profiles with type-safe paths and validations.",
+              "contributingPlans": ["plan-2"]
+            },
+            {
+              "id": "plan-2-node-5",
+              "type": "single",
+              "title": "Register Router in App Router",
+              "description": "Update the main app router file located at '@product/api' (likely 'packages/api/src/routers/index.ts') to add the userProfiles router to the application router setup.",
+              "contributingPlans": ["plan-2"]
+            },
+            {
+              "id": "plan-2-node-6",
+              "type": "single",
+              "title": "Create Profile Page Structure",
+              "description": "Create a new file at '/Users/lellyo/Desktop/cool-projects/atoms-trees/treasure-trove/product/apps/web/src/app/settings/profile/page.tsx' to implement the profile management UI, including forms for create, update, and delete operations.",
+              "contributingPlans": ["plan-2"]
+            },
+            {
+              "id": "plan-2-node-7",
+              "type": "single",
+              "title": "Update Settings Page with Navigation",
+              "description": "Modify the existing '/Users/lellyo/Desktop/cool-projects/atoms-trees/treasure-trove/product/apps/web/src/app/settings/page.tsx' file to add navigation links to the profile management sections.",
+              "contributingPlans": ["plan-2"]
+            }
+          ],
+          "children": [],
+          "branchReason": "plan-2 diverges: \"Export Schema from Index\""
+        }
+      ]
+    },
+    "totalSteps": 2
+  },
+  "nodeStatuses": {
+    "merged-1-plan-1-plan-2": "not-approved",
+    "plan-1-node-2": "not-approved",
+    "plan-1-node-3": "not-approved",
+    "plan-1-node-4": "not-approved",
+    "plan-1-node-5": "not-approved",
+    "plan-2-node-2": "not-approved",
+    "plan-2-node-3": "not-approved",
+    "plan-2-node-4": "not-approved",
+    "plan-2-node-5": "not-approved",
+    "plan-2-node-6": "not-approved",
+    "plan-2-node-7": "not-approved"
+  },
+  "userPrompt": "Create a CRUD feature for managing user profiles with the following requirements:\n- Users should be able to view, create, edit, and delete their profiles\n- Profile fields: name, email, bio, avatar URL\n- Use the existing database schema patterns\n- Add proper validation and error handling\n- Include API endpoints and frontend components",
+  "savedAt": "2025-12-30T07:24:27.778Z"
+}

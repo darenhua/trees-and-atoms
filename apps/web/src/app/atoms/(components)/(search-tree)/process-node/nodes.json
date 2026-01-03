@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Implement Backend Usage Statistics Endpoint",
+    "description": "Create a FastAPI endpoint in 'backend/stats_routes.py' to fetch Claude Code usage data. Include functionality to retrieve OAuth tokens based on the operating system and fetch usage data from the Anthropic API."
+  },
+  {
+    "title": "Register Backend Router",
+    "description": "In 'backend/main.py', import and register the 'stats_router' to set up the FastAPI application."
+  },
+  {
+    "title": "Setup Backend Dependencies",
+    "description": "Add the required dependencies 'fastapi', 'pydantic', and 'httpx' to the 'requirements.txt' file."
+  },
+  {
+    "title": "Create API Client in Frontend",
+    "description": "Implement 'src/lib/api.ts' with type definitions and a client for interacting with the FastAPI backend."
+  },
+  {
+    "title": "Implement Sheet State Context",
+    "description": "Create 'src/components/sheet-provider.tsx' to manage sheet state using React Context and provide it to the app."
+  },
+  {
+    "title": "Build Usage Monitor Component",
+    "description": "Develop 'src/components/agents-sheet.tsx', which includes logic to fetch usage statistics from the backend, display progress bars, and handle loading and error states."
+  },
+  {
+    "title": "Integrate UI Components",
+    "description": "Install the necessary shadcn/ui components ('sheet', 'card') using 'npx shadcn@latest add sheet card'."
+  },
+  {
+    "title": "Wrap App with SheetProvider",
+    "description": "In the root application file, wrap the app content with 'SheetProvider' to enable the state management for sheet components."
+  },
+  {
+    "title": "Install Frontend Dependencies",
+    "description": "Run 'npm install @tanstack/react-query lucide-react' to add required libraries for data fetching and icon components in React."
+  }
+]
