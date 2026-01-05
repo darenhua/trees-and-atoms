@@ -1,0 +1,27 @@
+{
+  "name": "@product/mcp-server",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "problem-tree-mcp": "./src/index.ts"
+  },
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "start": "bun run ./src/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.11.0",
+    "@product/db": "workspace:*",
+    "@product/env": "workspace:*",
+    "drizzle-orm": "^0.45.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.11",
+    "typescript": "catalog:"
+  }
+}
