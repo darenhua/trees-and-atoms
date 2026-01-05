@@ -24,6 +24,7 @@ export interface ProblemWithChildren extends Problem {
 export interface StartedProject {
   id: string;
   title: string;
+  codebaseName: string;
 }
 
 // Derive status from problem state

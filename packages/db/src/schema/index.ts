@@ -5,6 +5,7 @@ export const projectIdeas = pgTable("project_ideas", {
   title: text("title").notNull(),
   description: text("description").notNull(),
   exactDescription: text("exact_description").notNull(),
+  codebaseName: text("codebase_name").unique().notNull(),
   tags: text("tags").array().notNull().default([]),
   obsidianFilepath: text("obsidian_filepath"),
   obsidianTitle: text("obsidian_title"),

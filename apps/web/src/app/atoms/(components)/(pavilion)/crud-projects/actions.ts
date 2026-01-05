@@ -9,6 +9,7 @@ export interface Project {
   title: string;
   description: string;
   exactDescription: string;
+  codebaseName: string;
   tags: string[];
   obsidianFilepath: string | null;
   obsidianTitle: string | null;
@@ -30,6 +31,7 @@ export async function createProject(data: {
   title: string;
   description: string;
   exactDescription: string;
+  codebaseName: string;
   tags: string[];
   startedAt?: Date | null;
 }): Promise<{ success: boolean; project?: Project; error?: string }> {
@@ -40,6 +42,7 @@ export async function createProject(data: {
         title: data.title,
         description: data.description,
         exactDescription: data.exactDescription,
+        codebaseName: data.codebaseName,
         tags: data.tags,
         startedAt: data.startedAt ?? new Date(),
       })
@@ -60,6 +63,7 @@ export async function updateProject(
     title?: string;
     description?: string;
     exactDescription?: string;
+    codebaseName?: string;
     tags?: string[];
     completedAt?: Date | null;
     startedAt?: Date | null;

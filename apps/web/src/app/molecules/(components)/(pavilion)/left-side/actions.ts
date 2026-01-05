@@ -24,19 +24,6 @@ export interface StartedProject {
   title: string;
 }
 
-export type ProblemStatus =
-  | "not-started"
-  | "in-progress"
-  | "completed"
-  | "approved"
-  | "blocked";
-
-export function deriveProblemStatus(problem: Problem): ProblemStatus {
-  if (problem.completedAt) return "completed";
-  if (problem.startedAt) return "in-progress";
-  return "not-started";
-}
-
 export async function getRandomStartedProject(): Promise<StartedProject | null> {
   const results = await db
     .select({ id: projectIdeas.id, title: projectIdeas.title })

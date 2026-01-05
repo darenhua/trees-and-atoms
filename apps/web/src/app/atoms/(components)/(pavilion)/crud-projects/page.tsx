@@ -71,6 +71,7 @@ export default function CrudProblemsPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [exactDescription, setExactDescription] = useState("");
+  const [codebaseName, setCodebaseName] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -98,6 +99,7 @@ export default function CrudProblemsPage() {
     setTitle("");
     setDescription("");
     setExactDescription("");
+    setCodebaseName("");
     setTags([]);
     setTagsInput("");
     setError(null);
@@ -109,6 +111,7 @@ export default function CrudProblemsPage() {
     setTitle(project.title);
     setDescription(project.description);
     setExactDescription(project.exactDescription);
+    setCodebaseName(project.codebaseName);
     setTags(project.tags);
     setTagsInput("");
     setError(null);
@@ -153,6 +156,18 @@ export default function CrudProblemsPage() {
       setError("Description is required");
       return;
     }
+    if (!codebaseName.trim()) {
+      setError("Codebase name is required");
+      return;
+    }
+    const validCodebaseName = codebaseName
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "");
+    if (!validCodebaseName) {
+      setError("Invalid codebase name (must contain letters or numbers)");
+      return;
+    }
 
     setIsSaving(true);
     setError(null);
@@ -163,6 +178,7 @@ export default function CrudProblemsPage() {
           title: title.trim(),
           description: description.trim(),
           exactDescription: exactDescription.trim() || description.trim(),
+          codebaseName: validCodebaseName,
           tags,
         });
         if (result.success && result.project) {
@@ -178,6 +194,7 @@ export default function CrudProblemsPage() {
           title: title.trim(),
           description: description.trim(),
           exactDescription: exactDescription.trim() || description.trim(),
+          codebaseName: validCodebaseName,
           tags,
           startedAt: new Date(),
         });
@@ -416,6 +433,20 @@ export default function CrudProblemsPage() {
               />
             </div>
             <div className="space-y-2">
+              <label className="font-medium text-sm" htmlFor="codebaseName">
+                Codebase Name *
+              </label>
+              <Input
+                id="codebaseName"
+                onChange={(e) => setCodebaseName(e.target.value)}
+                placeholder="e.g., my-project (lowercase, dashes allowed)"
+                value={codebaseName}
+              />
+              <p className="text-muted-foreground text-xs">
+                Used for folder naming. Will be converted to lowercase slug.
+              </p>
+            </div>
+            <div className="space-y-2">
               <label className="font-medium text-sm" htmlFor="tags">
                 Tags
               </label>
@@ -462,7 +493,12 @@ export default function CrudProblemsPage() {
               Cancel
             </Button>
             <Button
-              disabled={isSaving || !title.trim() || !description.trim()}
+              disabled={
+                isSaving ||
+                !title.trim() ||
+                !description.trim() ||
+                !codebaseName.trim()
+              }
               onClick={handleSave}
             >
               {isSaving ? (

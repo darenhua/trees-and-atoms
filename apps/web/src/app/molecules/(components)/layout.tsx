@@ -6,8 +6,8 @@ export default function MoleculesLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div>
-      <div className="border-b p-4">
+    <div className="flex h-screen flex-col">
+      <div className="shrink-0 border-b p-4">
         <Link
           className="inline-flex items-center gap-2 text-muted-foreground text-sm hover:text-foreground"
           href="/atoms"
@@ -16,7 +16,7 @@ export default function MoleculesLayout({
           <span>Back to Atoms</span>
         </Link>
       </div>
-      {children}
+      <div className="min-h-0 flex-1">{children}</div>
     </div>
   );
 }

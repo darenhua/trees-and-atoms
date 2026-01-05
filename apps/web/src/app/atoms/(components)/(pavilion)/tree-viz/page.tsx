@@ -16,6 +16,16 @@ import { CheckCircle2, Loader2, Play } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -24,6 +34,7 @@ import {
 } from "@/components/ui/sheet";
 import {
   completeProblem,
+  createComponentFolder,
   getProblemsByProject,
   getRandomStartedProject,
   startProblem,
@@ -298,6 +309,12 @@ function ProblemTreeFlow() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Modal state for creating atom/molecule folder
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [componentType, setComponentType] = useState<"atom" | "molecule">(
+    "atom"
+  );
+  const [componentSlug, setComponentSlug] = useState("");
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -345,12 +362,44 @@ function ProblemTreeFlow() {
     setSheetOpen(true);
   }, []);
 
-  async function handleStartProblem() {
+  // Convert title to slug (spaces -> dashes, lowercase)
+  function titleToSlug(title: string): string {
+    return title
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "");
+  }
+
+  // Opens the modal for creating atom/molecule when starting a problem
+  function handleOpenCreateModal() {
     if (!selectedNode) return;
+    const problemData = selectedNode.data as ProblemNodeData;
+    // Set default slug from problem title
+    setComponentSlug(titleToSlug(problemData.label));
+    setComponentType("atom");
+    setCreateModalOpen(true);
+  }
+
+  // Called when the create button in the modal is pressed
+  async function handleCreateAndStart() {
+    if (!(selectedNode && project)) return;
     const problemData = selectedNode.data as ProblemNodeData;
 
     setIsUpdating(true);
     try {
+      // First, create the component folder
+      const createResult = await createComponentFolder(
+        componentType,
+        componentSlug,
+        project.id
+      );
+      if (!createResult.success) {
+        setError(createResult.error ?? "Failed to create component folder");
+        setIsUpdating(false);
+        return;
+      }
+
+      // Then, update the problem status
       const result = await startProblem(problemData.problem.id);
       if (result.success && result.problem) {
         setProblems((prev) =>
@@ -369,6 +418,8 @@ function ProblemTreeFlow() {
               }
             : null
         );
+        // Close the modal
+        setCreateModalOpen(false);
       } else {
         setError(result.error ?? "Failed to start problem");
       }
@@ -533,7 +584,7 @@ function ProblemTreeFlow() {
                 <Button
                   className="flex-1"
                   disabled={isUpdating}
-                  onClick={handleStartProblem}
+                  onClick={handleOpenCreateModal}
                 >
                   {isUpdating ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -567,6 +618,63 @@ function ProblemTreeFlow() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <Dialog onOpenChange={setCreateModalOpen} open={createModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Component Folder</DialogTitle>
+            <DialogDescription>
+              Create a new {componentType} folder for this problem. This will
+              also mark the problem as started.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="componentType">Type</Label>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => setComponentType("atom")}
+                  size="sm"
+                  variant={componentType === "atom" ? "default" : "outline"}
+                >
+                  Atom
+                </Button>
+                <Button
+                  onClick={() => setComponentType("molecule")}
+                  size="sm"
+                  variant={componentType === "molecule" ? "default" : "outline"}
+                >
+                  Molecule
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="slug">Slug</Label>
+              <Input
+                id="slug"
+                onChange={(e) => setComponentSlug(e.target.value)}
+                placeholder="my-component"
+                value={componentSlug}
+              />
+              <p className="text-muted-foreground text-xs">
+                Folder will be created at: {componentType}s/(components)/(
+                {project?.codebaseName})/{componentSlug || "..."}
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              disabled={!componentSlug || isUpdating}
+              onClick={handleCreateAndStart}
+            >
+              {isUpdating ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              Create & Start
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

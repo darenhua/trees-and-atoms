@@ -50,16 +50,29 @@ import {
   completeProblem,
   createProblem,
   deleteProblem,
-  deriveProblemStatus,
   getProblemsByProject,
   getRandomStartedProject,
   type Problem,
-  type ProblemStatus,
   type ProblemWithChildren,
   type StartedProject,
   startProblem,
   updateProblem,
 } from "./actions";
+
+// ============== TYPES ==============
+
+type ProblemStatus =
+  | "not-started"
+  | "in-progress"
+  | "completed"
+  | "approved"
+  | "blocked";
+
+function deriveProblemStatus(problem: Problem): ProblemStatus {
+  if (problem.completedAt) return "completed";
+  if (problem.startedAt) return "in-progress";
+  return "not-started";
+}
 
 // ============== SHARED UTILITIES ==============
 
@@ -608,6 +621,11 @@ function LeftSideContent() {
   function handleSearch(query: string) {
     setSearchQuery(query);
 
+    // Switch to edit mode when typing in search
+    if (query.trim() && viewMode === "view") {
+      setViewMode("edit");
+    }
+
     if (!query.trim()) {
       setHighlightedId(null);
       setExpandedIds(new Set(problemsList.map((p) => p.id)));
@@ -909,7 +927,15 @@ function LeftSideContent() {
             toggle
           </span>
         </div>
-        <span className="text-muted-foreground text-sm">{project.title}</span>
+        <div className="relative">
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="w-64 pl-9"
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Search problems..."
+            value={searchQuery}
+          />
+        </div>
       </div>
 
       {error && (
@@ -927,7 +953,7 @@ function LeftSideContent() {
 
       {/* VIEW MODE */}
       {viewMode === "view" && (
-        <div className="flex-1">
+        <div className="h-0 min-h-0 flex-1">
           <ReactFlow
             edges={edges}
             fitView
@@ -1032,22 +1058,6 @@ function LeftSideContent() {
       {/* EDIT MODE */}
       {viewMode === "edit" && (
         <>
-          <div className="flex items-center justify-between border-b p-4">
-            <div className="relative">
-              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="w-64 pl-9"
-                onChange={(e) => handleSearch(e.target.value)}
-                placeholder="Search problems..."
-                value={searchQuery}
-              />
-            </div>
-            <Button className="gap-2" onClick={() => openCreateDialog(null)}>
-              <Plus className="h-4 w-4" />
-              New Root Problem
-            </Button>
-          </div>
-
           <div className="flex-1 overflow-auto p-4">
             {problemTree.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
