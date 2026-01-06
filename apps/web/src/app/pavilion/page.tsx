@@ -262,13 +262,9 @@ export default function PavilionPage() {
         <div>
           <h1 className="font-bold text-2xl">Pavilion</h1>
           <p className="text-muted-foreground text-sm">
-            Your creative exhibition space
+            Enumerate, and own your risky subproblems.
           </p>
         </div>
-        <Button className="gap-2" onClick={openCreateDialog}>
-          <Plus className="h-4 w-4" />
-          New Project
-        </Button>
       </div>
 
       {error && (

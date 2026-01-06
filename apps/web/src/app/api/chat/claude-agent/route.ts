@@ -33,9 +33,11 @@ export async function POST(req: Request) {
   const {
     messages,
     system,
+    projectId,
   }: {
     messages: UIMessage[];
     system?: string;
+    projectId?: string;
   } = await req.json();
 
   const stream = createUIMessageStream({
@@ -58,6 +60,10 @@ export async function POST(req: Request) {
           ctx.currentTextId = null;
         },
       };
+
+      const projectContext = projectId
+        ? `\n\nCURRENT PROJECT ID: ${projectId}\nYou MUST use this projectId for ALL MCP tool calls. Never ask the user for a project ID.`
+        : "";
 
       const options: Options = {
         model: "claude-sonnet-4-20250514",
@@ -94,7 +100,7 @@ You have MCP tools to:
 When making changes, always confirm success and show the updated state.
 Use get_overview first to understand the current structure before making modifications.
 
-Legend for problem status: [ ] = pending, [~] = in progress, [x] = completed`,
+Legend for problem status: [ ] = pending, [~] = in progress, [x] = completed${projectContext}`,
         permissionMode: "bypassPermissions",
         mcpServers: {
           problem_tree: {

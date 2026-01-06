@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { db } from "@product/db";
 import { problems, projectIdeas } from "@product/db/schema/index";
-import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
+import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 
 const server = new McpServer({
@@ -11,11 +11,11 @@ const server = new McpServer({
   version: "1.0.0",
 });
 
-async function getFirstProjectIdea() {
+async function getProjectById(projectId: string) {
   const result = await db
     .select()
     .from(projectIdeas)
-    .where(isNotNull(projectIdeas.startedAt))
+    .where(eq(projectIdeas.id, projectId))
     .limit(1);
   return result[0] ?? null;
 }
@@ -55,16 +55,21 @@ function buildHierarchyMarkdown(
 // Tool: get_overview
 server.tool(
   "get_overview",
-  "Get a hierarchical markdown overview of all problems in the current project. Shows the tree structure with status indicators: [ ] = pending, [~] = in progress, [x] = completed.",
-  {},
-  async () => {
-    const project = await getFirstProjectIdea();
+  "Get a hierarchical markdown overview of all problems in the specified project. Shows the tree structure with status indicators: [ ] = pending, [~] = in progress, [x] = completed.",
+  {
+    projectId: z
+      .string()
+      .uuid()
+      .describe("UUID of the project to get overview for"),
+  },
+  async ({ projectId }) => {
+    const project = await getProjectById(projectId);
     if (!project) {
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "No started project found" }),
+            text: JSON.stringify({ error: `Project ${projectId} not found` }),
           },
         ],
         isError: true,
@@ -99,19 +104,20 @@ server.tool(
   "get_id",
   "Search for problems by fuzzy title match. Returns matching problem IDs and titles. Useful before add_node or update_edge to find the correct ID.",
   {
+    projectId: z.string().uuid().describe("UUID of the project to search in"),
     query: z
       .string()
       .describe("Search query to fuzzy match against problem titles"),
   },
-  async ({ query }) => {
-    const project = await getFirstProjectIdea();
+  async ({ projectId, query }) => {
+    const project = await getProjectById(projectId);
     if (!project) {
       return {
         content: [
           {
             type: "text",
             text: JSON.stringify({
-              error: "No started project found",
+              error: `Project ${projectId} not found`,
               matches: [],
             }),
           },
@@ -156,6 +162,10 @@ server.tool(
   "add_node",
   "Create a new problem node. Can be a root problem (no parent) or a child of an existing problem.",
   {
+    projectId: z
+      .string()
+      .uuid()
+      .describe("UUID of the project to add the problem to"),
     title: z.string().describe("Title of the new problem"),
     description: z.string().describe("Description of what needs to be done"),
     parentProblemId: z
@@ -164,14 +174,14 @@ server.tool(
       .optional()
       .describe("UUID of the parent problem. Omit for root-level problems."),
   },
-  async ({ title, description, parentProblemId }) => {
-    const project = await getFirstProjectIdea();
+  async ({ projectId, title, description, parentProblemId }) => {
+    const project = await getProjectById(projectId);
     if (!project) {
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "No started project found" }),
+            text: JSON.stringify({ error: `Project ${projectId} not found` }),
           },
         ],
         isError: true,
@@ -240,6 +250,10 @@ server.tool(
   "update_edge",
   "Move a problem to a different parent. Use this to reorganize the tree structure.",
   {
+    projectId: z
+      .string()
+      .uuid()
+      .describe("UUID of the project containing the problem"),
     problemId: z.string().uuid().describe("UUID of the problem to move"),
     newParentProblemId: z
       .string()
@@ -249,14 +263,14 @@ server.tool(
         "UUID of the new parent problem, or null to make it a root problem"
       ),
   },
-  async ({ problemId, newParentProblemId }) => {
-    const project = await getFirstProjectIdea();
+  async ({ projectId, problemId, newParentProblemId }) => {
+    const project = await getProjectById(projectId);
     if (!project) {
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "No started project found" }),
+            text: JSON.stringify({ error: `Project ${projectId} not found` }),
           },
         ],
         isError: true,
@@ -367,16 +381,21 @@ server.tool(
 // Tool: get_project_description
 server.tool(
   "get_project_description",
-  "Get the current project description. Useful before proposing updates.",
-  {},
-  async () => {
-    const project = await getFirstProjectIdea();
+  "Get the project description. Useful before proposing updates.",
+  {
+    projectId: z
+      .string()
+      .uuid()
+      .describe("UUID of the project to get description for"),
+  },
+  async ({ projectId }) => {
+    const project = await getProjectById(projectId);
     if (!project) {
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "No started project found" }),
+            text: JSON.stringify({ error: `Project ${projectId} not found` }),
           },
         ],
         isError: true,
@@ -406,6 +425,10 @@ server.tool(
 
 Use this for incremental updates like adding new sections, appending details, or inserting clarifications.`,
   {
+    projectId: z
+      .string()
+      .uuid()
+      .describe("UUID of the project to update description for"),
     operations: z
       .array(
         z.object({
@@ -423,14 +446,14 @@ Use this for incremental updates like adding new sections, appending details, or
       )
       .describe("List of operations to apply to the description"),
   },
-  async ({ operations }) => {
-    const project = await getFirstProjectIdea();
+  async ({ projectId, operations }) => {
+    const project = await getProjectById(projectId);
     if (!project) {
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "No started project found" }),
+            text: JSON.stringify({ error: `Project ${projectId} not found` }),
           },
         ],
         isError: true,
